@@ -1,0 +1,3 @@
+#!/bin/sh
+f="${XDG_RUNTIME_DIR:-/tmp}/helium.fifo"
+[ -p "$f" ] && echo "$@" > "$f"

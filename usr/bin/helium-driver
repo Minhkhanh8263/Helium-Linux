@@ -1,0 +1,17 @@
+#!/usr/bin/python3
+# helium-driver detect            show hardware and recommended packages
+# sudo helium-driver install PKG… install them and rebuild the boot image
+import sys, subprocess, re, os
+sys.path.insert(0,'/usr/lib/helium')
+import drivers
+if sys.argv[1:2]==['install']:
+    pk=sys.argv[2:]
+    if not pk or not all(re.fullmatch(r'[a-z0-9][a-z0-9+.-]+',p) for p in pk): sys.exit('invalid package list')
+    env=dict(os.environ,DEBIAN_FRONTEND='noninteractive')
+    for cmd in (['apt-get','update'],['apt-get','install','-y','--']+pk):
+        if subprocess.run(cmd,env=env).returncode: sys.exit('apt failed. Are you online?')
+    if not os.path.exists('/run/live/medium'): subprocess.run(['update-initramfs','-u'])
+    print('HELIUM-DRIVER-OK')
+else:
+    for r in drivers.recommend():
+        print(f"{r['title']}\n  {r['detail']}\n  packages: {' '.join(r['packages']) or '-'}  (missing: {' '.join(r['missing']) or 'none'})")

@@ -1,0 +1,5 @@
+[terminal]
+vt = 7
+[default_session]
+command = "env WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 NO_AT_BRIDGE=1 sway-stock -c /etc/helium/arh.conf"
+user = "_greetd"

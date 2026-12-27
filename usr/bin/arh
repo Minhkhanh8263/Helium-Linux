@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+# arh: Helium's display manager (greetd front-end); also draws the stop screen
+import sys, os, json, socket, struct
+sys.path.insert(0,'/usr/lib/helium')
+from common import *
+from lockview import LockView
+CRASH=PUB+'/crash'
+def read(name,default):
+    try: return open(PUB+'/'+name).read().strip() or default
+    except OSError: return default
+def users():
+    u=[l.split(':')[0] for l in open('/etc/passwd') if 1000<=int(l.split(':')[2])<60000]
+    return u or ['helium']
+def rpc(sock,msg):
+    d=json.dumps(msg).encode(); sock.sendall(struct.pack('=I',len(d))+d)
+    def rd(n):
+        b=b''
+        while len(b)<n:
+            c=sock.recv(n-len(b))
+            if not c: raise OSError('greetd closed')
+            b+=c
+        return b
+    return json.loads(rd(struct.unpack('=I',rd(4))[0]))
+def login(user,pw):
+    s=socket.socket(socket.AF_UNIX); s.connect(os.environ['GREETD_SOCK'])
+    r=rpc(s,{'type':'create_session','username':user})
+    while r['type']=='auth_message':
+        r=rpc(s,{'type':'post_auth_message_response','response':pw})
+    if r['type']=='success':
+        r=rpc(s,{'type':'start_session','cmd':['helium-session'],'env':[]})
+        if r['type']=='success': return True
+    rpc(s,{'type':'cancel_session'}); return False
+s=load(); s['theme']=read('theme','light'); s['accent']=read('accent','#a8503a')
+if s['theme'] not in ('light','dark'): s['theme']='light'
+style(s)
+def auth(pw): return bool(login(users()[0],pw))
+def done(): run('swaymsg exit'); Gtk.main_quit()
+w=layer('arh',('TOP','BOTTOM','LEFT','RIGHT'),keyboard=True,opaque=True); LS.set_exclusive_zone(w,-1)
+view=None
+def show_login():
+    global view
+    for c in w.get_children(): c.destroy()
+    power=box(False,8,None,button('Restart',lambda:run('systemctl reboot'),c='solid'),button('Shut down',lambda:run('systemctl poweroff'),c='solid')); power.set_halign(Gtk.Align.CENTER)
+    view=LockView(s,users()[0],auth,done,tip=(read('tip','Back up one thing today. Future you will be grateful.'),'Daily tip'),extra=power,busy_text='Signing in…',action='Sign in')
+    if os.path.exists('/run/live/medium'): view.msg.set_text('Live session: the password is helium')
+    e=Gtk.EventBox(); e.add(view); e.connect('button-press-event',view.click); w.add(e); w.show_all()
+def stop(info):
+    global view
+    view=None
+    css=Gtk.CssProvider(); css.load_from_data(b'window.stop{background:#0b5394;} window.stop label{color:#fff;font-size:14px;} window.stop label.huge{font-size:96px;font-weight:300;} window.stop label.big{font-size:22px;} window.stop label.mono{font-family:monospace;font-size:12px;}')
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,900); cls(w,'stop')
+    p=box(True,14,None,label('He','huge'),label('Your Helium session stopped unexpectedly','big'),
+        label('Unsaved work may be lost. Press Enter to return to the login screen.'),label('Stop code: HELIUM_SESSION_STOPPED'),label(info,'mono'))
+    p.set_halign(Gtk.Align.CENTER); p.set_valign(Gtk.Align.CENTER); w.add(p); w.show_all()
+def key(win,e):
+    if view: return view.key(win,e)
+    if e.keyval in (Gdk.KEY_Return,Gdk.KEY_Escape):
+        if '--stop-screen' in sys.argv: Gtk.main_quit()
+        else: w.get_style_context().remove_class('stop'); show_login()
+        return True
+w.connect('key-press-event',key)
+info=None
+if '--stop-screen' in sys.argv: info='(preview)'
+elif os.path.exists(CRASH):
+    info=open(CRASH,errors='replace').read()[-900:]
+    try: os.remove(CRASH)
+    except OSError: pass
+stop(info) if info else show_login()
+Gtk.main()

@@ -56,13 +56,6 @@ A minimal Linux desktop experience featuring customizable desktop widgets, a cir
 
 * **Shortcuts:** View system shortcuts inside Settings.
 
-### Knowing issue
-* Control center bug, when choosing and click feature it show capture image, loop
-  
-* auto hide it not show up taskbar when move the mouse to taskbar
-
-* Clock deviate in lock screen 2.5 px
-
 ### First-Run Setup & Installer
 
 * **First-run setup:** Choose light/dark mode, taskbar visibility, and whether to install to disk.
@@ -94,6 +87,14 @@ A minimal Linux desktop experience featuring customizable desktop widgets, a cir
 * **Beta ISO bug:** `Win + ↑` snaps the window to the right half instead of maximizing it. The maximize button on the title bar works properly. This is already fixed in the source code, but the current Beta ISO release does not include the fix yet.
 
 * **Untested:** Real hardware, UEFI boot, multiple monitors, audio, weather, AI-written pro tips, driver installation with automatic reboot, `ufw` firewall, Wi-Fi (`nmcli`), Bluetooth (`bluetoothctl`), and real GPU-backed blur.
+
+## Others bug 
+
+* Control center bug, when choosing and click feature it show capture image, loop
+  
+* auto hide it not show up taskbar when move the mouse to taskbar
+
+* Clock deviate in lock screen 2.5 px
 
 ## Download
 

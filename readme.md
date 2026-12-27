@@ -94,6 +94,14 @@ Download the ISO from [GitHub Releases](https://github.com/Minhkhanh8263/Helium-
 
 ## Web Preview
 
-Visit the [My web](https://minhkhanh8263.github.io/Helium-Linux/) to browse the minimal landing page, filter all 25 screenshots by category, view them in a lightbox, check shortcuts, and read the Q&A.
+Visit the [live web preview](https://minhkhanh8263.github.io/Helium-Linux/) (or open `index.html` in any browser) to browse the minimal landing page, filter all 25 screenshots by category, view them in a lightbox, check shortcuts, and read the Q&A.
+
+## Tip
+
+**Monero (XMR) only** — more update! more bug fix! More faster
+
+```
+47DLjozkFaCFLvUEN6AB1qWFSnmFJ5WrTGM9hHC7QNmK1diuDoQqb8b3vQZApJH4siHyS9W9cfbxaT9NF5Xe9DZF7VgenZe
+```
 
 *This Linux is wild, just a little old-school.*

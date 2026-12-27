@@ -56,6 +56,13 @@ A minimal Linux desktop experience featuring customizable desktop widgets, a cir
 
 * **Shortcuts:** View system shortcuts inside Settings.
 
+### Knowing issue
+* Control center bug, when choosing and click feature it show capture image, loop
+  
+* auto hide it not show up taskbar when move the mouse to taskbar
+
+* Clock deviate in lock screen 2.5 px
+
 ### First-Run Setup & Installer
 
 * **First-run setup:** Choose light/dark mode, taskbar visibility, and whether to install to disk.

@@ -5,8 +5,8 @@ import cairo, theme as T
 CONF=os.path.expanduser('~/.config/helium'); SHARE='/usr/share/helium'; PUB='/var/lib/helium'
 LIVE='boot=live' in open('/proc/cmdline').read()
 NOFX=bool(os.environ.get('HELIUM_NOFX'))
-DEFAULT_LAYOUT=[{'type':'clock','x':48,'y':24},{'type':'calendar','x':48,'y':208},{'type':'weather','x':336,'y':208},
-                {'type':'audio','x':336,'y':432},{'type':'tip','x':48,'y':464}]
+DEFAULT_LAYOUT=[{'type':'clock','col':0,'x':48,'y':24},{'type':'calendar','col':0,'x':48,'y':208},{'type':'tip','col':0,'x':48,'y':440},
+                {'type':'weather','col':1,'x':332,'y':208},{'type':'audio','col':1,'x':332,'y':328}]
 DEFAULTS={'theme':'light','autohide':True,'blur':True,'transparency':True,'contrast':False,'reduce':False,'night':False,'dnd':False,
           'wallpaper':'dunes','solid':'#e8e1d0','accent':'#a8503a','widgets':True,'layout':DEFAULT_LAYOUT,'dim':100,'density':'comfortable',
           'pins':['files','web','terminal','editor'],'outputs':{},'city':'Ho Chi Minh City'}

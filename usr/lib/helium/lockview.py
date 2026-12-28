@@ -10,7 +10,7 @@ class LockView(Gtk.Overlay):
         # clock block
         self.clock=ClockFace(112,t['text'],center=True,reduce=s['reduce'])
         self.top=box(True,0,None,label(date_text(),'serif big',.5),self.clock); self.top.set_halign(Gtk.Align.CENTER); self.top.set_valign(Gtk.Align.START)
-        self.top.set_margin_end(120); self.add_overlay(self.top)      # clear of the balloons
+        self.add_overlay(self.top)
         # cards along the bottom
         self.cards=box(False,16); self.cards.set_halign(Gtk.Align.CENTER); self.cards.set_valign(Gtk.Align.END); self.cards.set_margin_bottom(40)
         for c in ([audio_card(t)] if media else [])+[tip_card(tip)]:

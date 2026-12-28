@@ -1,2 +1,0 @@
-#!/bin/sh
-exec arh --stop-screen

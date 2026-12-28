@@ -69,6 +69,7 @@ class Shell:
     def snap(self,side,i=None):
         i=i or self.focused()
         if not i: return
+        if side=='max': return self.win.toggle_max(i)
         W,H=screen(); h=H-(0 if self.s['autohide'] else self.bar_h)
         self.win.move_to(i,0 if side=='left' else W//2,0,W//2,h)
     def build_bar(self):
@@ -300,23 +301,23 @@ class Shell:
     def build_quick(self):
         p=box(True,12); p.set_border_width(16); p.set_size_request(312,-1)
         head=box(False,8); clock=ClockFace(40,self.tok['text'],reduce=self.s['reduce'])
-        head.pack_start(clock,False,False,0); d=label(date_text(),'sub',1.0); d.set_valign(Gtk.Align.END); head.pack_end(d,False,False,0)
+        head.pack_start(clock,False,False,0); d=label(date_text(),'sub',1.0); d.set_valign(Gtk.Align.CENTER); head.pack_end(d,False,False,0)
         p.pack_start(head,False,False,0)
         g=Gtk.Grid(row_spacing=8,column_spacing=8,column_homogeneous=True)
         tiles=[('wifi','Wi-Fi','wifi'),('bt','Bluetooth','bluetooth'),('night','Night light','moon-star'),('dnd','Do not disturb','bell-off'),
                ('widgets','Widgets','layout-grid'),('autohide','Auto-hide bar','panel-bottom'),('blur','Blur','layers'),('shot','Screenshot','camera')]
+        def make(k,t,i):   # one factory for every tile: rebuilding must keep its own identity
+            on=k!='shot' and self.is_on(k)
+            dot=cls(Gtk.Box(),'circle',*(['on'] if on else [])); ic=img(i,18,T.ON_ACCENT if on else None); dot.pack_start(ic,True,True,0); dot.set_valign(Gtk.Align.CENTER)
+            st=label('Capture' if k=='shot' else 'On' if on else 'Off','sub')
+            b=button(box(False,8,None,dot,box(True,0,None,label(t,'title'),st)),c='tile')
+            def click(w):
+                if k=='shot': return self.run_action(screenshot)
+                self.toggle(k); l,tp=g.child_get_property(w,'left-attach'),g.child_get_property(w,'top-attach')
+                w.destroy(); nb=make(k,t,i); g.attach(nb,l,tp,1,1); nb.show_all(); nb.grab_focus()
+            b.connect('clicked',click); return b
         for n,(k,t,i) in enumerate(tiles):
-            def make(k=k,t=t,i=i):
-                on=k!='shot' and self.is_on(k)
-                dot=cls(Gtk.Box(),'circle',*(['on'] if on else [])); ic=img(i,18,T.ON_ACCENT if on else None); dot.pack_start(ic,True,True,0); dot.set_valign(Gtk.Align.CENTER)
-                st=label('Capture' if k=='shot' else 'On' if on else 'Off','sub')
-                b=button(box(False,8,None,dot,box(True,0,None,label(t,'title'),st)),c='tile')
-                def click(w):
-                    if k=='shot': return self.run_action(screenshot)
-                    self.toggle(k); l,tp=g.child_get_property(w,'left-attach'),g.child_get_property(w,'top-attach')
-                    w.destroy(); nb=make(); g.attach(nb,l,tp,1,1); nb.show_all(); nb.grab_focus()
-                b.connect('clicked',click); return b
-            g.attach(make(),n%2,n//2,1,1)
+            g.attach(make(k,t,i),n%2,n//2,1,1)
         p.pack_start(g,False,False,0); self.sliders(p)
         seg=Gtk.Box(spacing=8,homogeneous=True)
         for v,t,i in (('light','Light','sun'),('dark','Dark','moon')):

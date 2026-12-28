@@ -270,6 +270,6 @@ class Settings:
         self.add(g)
     def p_about(self,b):
         mem=int(open('/proc/meminfo').readline().split()[1])/1048576; du=shutil.disk_usage('/')
-        for t,v in [('System','Helium Linux 2.0'),('Kernel',platform.release()),('Memory',f'{mem:.1f} GB'),('Storage',f'{du.free/2**30:.1f} GB free of {du.total/2**30:.1f} GB'),('Architecture',platform.machine())]:
+        for t,v in [('System','Helium Linux 2.1'),('Kernel',platform.release()),('Memory',f'{mem:.1f} GB'),('Storage',f'{du.free/2**30:.1f} GB free of {du.total/2**30:.1f} GB'),('Architecture',platform.machine())]:
             self.add(self.card(t,None,label(v,'mono')))
         if LIVE: self.add(self.card('Install Helium','Put this system on your disk.',button('Install…',lambda:run('helium-install'),c='solid on')))

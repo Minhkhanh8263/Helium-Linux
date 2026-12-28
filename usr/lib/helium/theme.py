@@ -62,6 +62,8 @@ list row:selected label {{ background:transparent; color:{t['text']}; }}
 .card {{ background:{t['card']}; border:1px solid {t['edge']}; border-radius:{rin(4)}px; padding:12px 16px; }}
 .side {{ background:{t['side']}; border-right:1px solid {t['edge']}; }}
 .handle {{ background:rgba(110,120,140,0.85); border-radius:2px; min-width:120px; min-height:4px; }}
+tooltip, tooltip.background {{ background:{t['card']}; border:1px solid {t['edge']}; border-radius:{rin(4)}px; box-shadow:none; }}
+tooltip label, tooltip * {{ color:{t['text']}; }}
 separator {{ background:{t['edge']}; min-height:1px; min-width:1px; }}
 scale trough {{ background:{t['press']}; border:0; min-height:4px; border-radius:2px; }}
 scale highlight {{ background:{ACCENT}; border:0; }}
@@ -76,7 +78,7 @@ label.temp {{ font-family:"Source Serif 4"; font-size:40px; font-weight:600; }}
 label.tip {{ font-family:"Source Serif 4"; font-size:16px; }}
 .pad {{ padding:16px; }}
 button.tiny {{ padding:2px; min-width:16px; min-height:16px; border-radius:10px; }}
-.clockface {{ padding:0 8px; }}
+.clockface {{ padding:0; }}
 window.app label {{ color:{t['text']}; }}
 button.winbtn {{ padding:0; min-width:24px; min-height:20px; border-radius:6px; }} button.winbtn.close:hover {{ background:#c4453a; }}
 label.day {{ min-width:26px; min-height:24px; border-radius:12px; }} label.day.today {{ background:{ACCENT}; color:{ON_ACCENT}; font-weight:600; }}

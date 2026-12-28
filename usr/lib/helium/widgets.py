@@ -45,7 +45,10 @@ class ClockFace(Gtk.DrawingArea):
     def draw(self,_,cr):
         p=min(1,(GLib.get_monotonic_time()-self.t0)/1e6/self.DUR)
         total=self.cw*4+self.colon
-        x=(self.get_allocated_width()-total)/2 if self.center else 0
+        if self.center: x=(self.get_allocated_width()-total)/2      # the colon sits exactly in the middle
+        else:                                                        # first digit's ink flush with the text below it
+            l=self.create_pango_layout(self.new[0]); l.set_font_description(self.font)
+            x=-((self.cw-l.get_pixel_size()[0])/2+l.get_pixel_extents()[0].x)
         for a,b in zip(self.old,self.new):
             if a==b or self.old==self.new: self.glyph(cr,b,x,0,1)
             else:
@@ -158,12 +161,12 @@ def tip_card(fixed=None):
 NAMES={'clock':'Clock','weather':'Weather','audio':'Audio','calendar':'Calendar','system':'System','tip':'Life pro tip'}
 class Board:
     """desktop widgets: each is its own surface, so it can be dragged, edited and removed"""
-    def __init__(self,shell): self.shell,self.wins=shell,[]
+    def __init__(self,shell): self.shell,self.wins,self.parts=shell,[],{}
     @property
     def s(self): return self.shell.s
     def clear(self):
         for w in self.wins: w.destroy()
-        self.wins=[]
+        self.wins=[]; self.parts={}
     def build(self,intro=False):
         self.clear()
         if not self.s['widgets']: return
@@ -193,7 +196,9 @@ class Board:
         if item['type']!='clock': frost(w,lambda a,h:(item['x'],item['y']),lambda:self.s)
         drag={}
         def press(_,e):
-            if e.button==1: drag['o']=(e.x,e.y,item['x'],item['y'])
+            if e.button==1:
+                drag['o']=(e.x,e.y,item['x'],item['y'])
+                for it in self.s['layout']: it.pop('col',None)      # from now on positions are yours
             if e.button==3: self.menu(item,int(item['x']+e.x),int(item['y']+e.y))
             return True
         def motion(_,e):
@@ -203,16 +208,31 @@ class Board:
             place(); return True
         def release(*_):
             if drag.pop('o',None): item['x']=round(item['x']/8)*8; item['y']=round(item['y']/8)*8; place(); save(self.s); w.queue_draw()
-        frame.add_events(Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.ENTER_NOTIFY_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        frame.add_events(Gdk.EventMask.BUTTON1_MOTION_MASK); w.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
         frame.connect('button-press-event',press); frame.connect('motion-notify-event',motion); frame.connect('button-release-event',release)
-        frame.connect('enter-notify-event',lambda *_:close.show())
-        frame.connect('leave-notify-event',lambda _,e: e.detail!=Gdk.NotifyType.INFERIOR and close.hide())
-        self.wins.append(w)
+        w.connect('enter-notify-event',lambda *_:close.show())
+        w.connect('leave-notify-event',lambda _,e: e.detail!=Gdk.NotifyType.INFERIOR and close.hide())
+        frame.connect('size-allocate',lambda *_:GLib.idle_add(self.reflow))
+        self.wins.append(w); self.parts[id(item)]=(item,frame,place)
         if delay and not self.s['reduce']:   # staggered bouncy entrance, after the wallpaper
             def apply(p): place((1-p)*26); over.set_opacity(max(0,min(1,p)))
             apply(0); w.show_all()
             GLib.timeout_add(int(delay),lambda:(Spring(apply,0.0,k=240,c=17).to(1),False)[1])
         else: w.show_all()
+    def reflow(self):
+        """untouched widgets stack in two columns with identical 16px gaps and shared edges"""
+        y={0:24}; second=None
+        for item in sorted((i for i in self.s['layout'] if 'col' in i),key=lambda i:i['col']):
+            part=self.parts.get(id(item))
+            if not part: continue
+            c=item['col']; h=part[1].get_allocated_height()
+            if h<20: return False
+            if c not in y: y[c]=second or 24
+            pos=(48+c*284,y[c])
+            if (item['x'],item['y'])!=pos: item['x'],item['y']=pos; part[2]()
+            y[c]+=h+16
+            if c==0 and second is None and item['type']=='clock': second=y[0]
+        return False
     def add(self,kind):
         W,H=screen(); n=len(self.s['layout'])
         self.s['layout'].append({'type':kind,'x':min(W-290,360+(n%5)*32),'y':min(H-260,80+(n%5)*32)})

@@ -1,0 +1,10 @@
+[Unit]
+Description=Let the Helium boot animation finish
+DefaultDependencies=no
+After=plymouth-start.service
+Before=plymouth-quit.service greetd.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sleep 7
+[Install]
+WantedBy=sysinit.target

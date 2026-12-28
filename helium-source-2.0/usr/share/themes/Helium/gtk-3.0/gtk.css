@@ -1,0 +1,15 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+* { outline-color:#a8503a; }
+window, .background { background-color:#f4efe3; color:#1f2a3d; }
+.view, iconview, treeview.view, textview text { background-color:#fffcf5; color:#1f2a3d; }
+.sidebar, .sidebar .view, .sidebar treeview.view { background-color:#eae3d2; }
+toolbar, menubar, headerbar, .titlebar, statusbar { background-image:none; background-color:#f4efe3; box-shadow:none; border-color:rgba(31,42,61,0.130); }
+button { border-radius:6px; background-image:none; box-shadow:none; text-shadow:none; }
+entry { border-radius:6px; } entry:focus { border-color:#a8503a; box-shadow:none; }
+menu, .menu, .context-menu { border-radius:12px; padding:4px; background-color:#fffcf5; border:1px solid rgba(31,42,61,0.130); }
+menuitem { border-radius:8px; padding:6px 10px; }
+menuitem:hover, row:hover { background-color:rgba(31,42,61,0.070); color:#1f2a3d; }
+*:selected, .view:selected, treeview.view:selected, row:selected, row:selected label { background-color:#a8503a; color:#ffffff; }
+selection { background-color:#a8503a; color:#ffffff; }
+tooltip { border-radius:8px; }
+

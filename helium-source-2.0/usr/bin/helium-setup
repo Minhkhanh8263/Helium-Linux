@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+# blue first-run setup screen
+import sys, os
+sys.path.insert(0,'/usr/lib/helium')
+from common import *
+done=CONF+'/setup-done'
+if os.path.exists(done) and '--force' not in sys.argv: sys.exit()
+s=load()
+CSS=b'''window.blue{background:#0b5394;} window.blue label{color:#fff;font-family:Inter;font-size:16px;}
+window.blue label.big{font-size:34px;font-weight:300;}
+window.blue button{background:#fff;border:0;border-radius:8px;box-shadow:none;background-image:none;padding:8px 24px;} window.blue button label{color:#0b5394;font-weight:600;}'''
+pr=Gtk.CssProvider(); pr.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),pr,800)
+w=layer('helium-setup',('TOP','BOTTOM','LEFT','RIGHT'),keyboard=True,opaque=True); cls(w,'blue'); LS.set_exclusive_zone(w,-1)
+STEPS=[('Welcome to Helium','A short setup.',[('Get started',None,None)]),
+ ('Pick a look','You can change it any time in Control Center.',[('Light','theme','light'),('Dark','theme','dark')]),
+ ('Hide the taskbar automatically?','Move the pointer to the bottom edge to bring it back.',[('Yes, hide it','autohide',True),('Keep it visible','autohide',False)])]
+if LIVE: STEPS.append(('Install Helium on this computer?','Try it first if you like. Install is always in the Start menu.',[('Keep trying',None,None),('Install…','install',True)]))
+def show(n):
+    for c in w.get_children(): c.destroy()
+    if n==len(STEPS):
+        install=s.pop('install',False); save(s); open(done,'w').close(); run('helium-ctl reload')
+        if install: run('helium-install')
+        Gtk.main_quit(); return
+    t,d,opts=STEPS[n]; d=(f'Step {n}/{len(STEPS)-1} · ' if n else '')+d
+    def pick(k,v):
+        if k: s[k]=v
+        show(n+1)
+    bs=box(False,12,None,*[button(a,lambda k=k,v=v:pick(k,v)) for a,k,v in opts])
+    p=box(True,18,None,label(t,'big'),label(d),bs); p.set_halign(Gtk.Align.CENTER); p.set_valign(Gtk.Align.CENTER)
+    w.add(p); w.show_all(); bs.get_children()[0].grab_focus()
+show(0); Gtk.main()

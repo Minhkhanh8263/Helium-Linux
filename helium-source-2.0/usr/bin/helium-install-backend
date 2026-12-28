@@ -1,0 +1,80 @@
+#!/bin/bash
+# usage: helium-install-backend DISK USER HOSTNAME   (password on stdin). ERASES DISK.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DISK=${1:?disk} NEWUSER=${2:?user} NEWHOST=${3:?hostname}
+read -r PASS
+SQUASH=${HELIUM_SQUASH:-/run/live/medium/live/filesystem.squashfs}
+VMLINUZ=${HELIUM_VMLINUZ:-/run/live/medium/live/vmlinuz}
+T=/mnt/helium
+die(){ echo "ERROR $*"; exit 1; }
+step(){ echo "PROGRESS $1 $2"; }
+[[ $EUID = 0 ]] || die "must run as root"
+[[ -b $DISK && $DISK =~ ^/dev/[a-z0-9]+$ ]] || die "not a disk: $DISK"
+TYPE=$(lsblk -dno TYPE "$DISK")
+[[ $TYPE = disk || ( $TYPE = loop && ${HELIUM_TEST:-} = 1 ) ]] || die "$DISK is not a whole disk"
+if findmnt -no SOURCE /run/live/medium >/dev/null 2>&1; then
+  SRC=$(findmnt -no SOURCE /run/live/medium)
+  PARENT=$(lsblk -no PKNAME "$SRC" | head -n1 || true)
+  [[ $DISK != "$SRC" && $DISK != "/dev/$PARENT" ]] || die "that is the disk Helium is running from"
+fi
+[[ -z $(lsblk -nro MOUNTPOINT "$DISK" | tr -d '[:space:]') ]] || die "a partition on $DISK is in use; unmount it first"
+(( $(blockdev --getsize64 "$DISK") >= 8000000000 )) || die "the disk must be at least 8 GB"
+[[ $NEWUSER =~ ^[a-z][a-z0-9_-]{0,30}$ && $NEWUSER != root ]] || die "invalid user name"
+[[ $NEWHOST =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,62}$ ]] || die "invalid computer name"
+[[ -n $PASS ]] || die "empty password"
+[[ -f $SQUASH && -f $VMLINUZ ]] || die "installation files not found"
+part(){ [[ $DISK =~ [0-9]$ ]] && echo "${DISK}p$1" || echo "${DISK}$1"; }
+cleanup(){ for m in dev/pts dev proc sys boot/efi ""; do umount -l "$T/$m" 2>/dev/null || true; done; }
+trap cleanup EXIT
+step 3 "Partitioning $DISK"
+wipefs -aq "$DISK"
+parted -s "$DISK" mklabel gpt mkpart bios 1MiB 3MiB set 1 bios_grub on mkpart ESP fat32 3MiB 515MiB set 2 esp on mkpart helium ext4 515MiB 100%
+partprobe "$DISK" || true; sleep 2
+[[ -b $(part 3) ]] || die "partitions did not appear"
+step 8 "Formatting"
+mkfs.vfat -F32 -n HELIUMEFI "$(part 2)" >/dev/null
+mkfs.ext4 -qF -L helium "$(part 3)"
+mkdir -p $T; mount "$(part 3)" $T; mkdir -p $T/boot/efi; mount "$(part 2)" $T/boot/efi
+step 12 "Copying the system"
+unsquashfs -f -d $T -percentage "$SQUASH" 2>/dev/null | while read -r n; do [[ $n =~ ^[0-9]+$ ]] && (( n % 5 == 0 )) && step $((12+n*60/100)) "Copying the system"; done || true
+[[ -x $T/usr/bin/helium-shell ]] || die "copy failed"
+step 74 "Configuring"
+KVER=$(ls $T/usr/lib/modules | sort -V | tail -n1)
+cp "$VMLINUZ" $T/boot/vmlinuz-$KVER
+printf 'UUID=%s / ext4 defaults,noatime 0 1\nUUID=%s /boot/efi vfat umask=0077 0 1\n' "$(blkid -s UUID -o value "$(part 3)")" "$(blkid -s UUID -o value "$(part 2)")" > $T/etc/fstab
+echo "$NEWHOST" > $T/etc/hostname
+printf '127.0.0.1 localhost\n127.0.1.1 %s\n' "$NEWHOST" > $T/etc/hosts
+: > $T/etc/machine-id
+rm -f $T/etc/sudoers.d/helium-live $T/var/lib/helium/*
+mkdir -p $T/etc/default $T/etc/kernel/postinst.d
+printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=2\nGRUB_DISTRIBUTOR=Helium\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false vt.global_cursor_default=0"\n' > $T/etc/default/grub
+printf '#!/bin/sh\nexec update-grub\n' > $T/etc/kernel/postinst.d/zz-helium-grub; chmod +x $T/etc/kernel/postinst.d/zz-helium-grub
+mount --bind /dev $T/dev; mount --bind /dev/pts $T/dev/pts 2>/dev/null || true; mount -t proc proc $T/proc; mount --bind /sys $T/sys
+in_t(){ chroot $T env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 "$@"; }
+in_t apt-get purge -y -q live-boot live-boot-initramfs-tools >/dev/null 2>&1 || true
+[[ $NEWUSER = helium ]] || in_t userdel -rf helium 2>/dev/null || true
+id_exists(){ grep -q "^$NEWUSER:" $T/etc/passwd; }
+id_exists || in_t useradd -m -s /bin/bash "$NEWUSER"
+in_t usermod -aG sudo,video,audio,input "$NEWUSER"
+in_t getent group netdev >/dev/null && in_t usermod -aG netdev "$NEWUSER"
+printf '%s:%s\n' "$NEWUSER" "$PASS" | in_t chpasswd
+# keep the look chosen in the live session
+LIVECONF=${HELIUM_LIVECONF:-/home/helium/.config/helium}
+mkdir -p "$T/home/$NEWUSER/.config/helium"
+[[ -f $LIVECONF/settings.json ]] && cp "$LIVECONF/settings.json" "$T/home/$NEWUSER/.config/helium/"
+touch "$T/home/$NEWUSER/.config/helium/setup-done"
+in_t chown -R "$NEWUSER:$NEWUSER" "/home/$NEWUSER"
+in_t sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf
+in_t systemctl enable ufw >/dev/null 2>&1 || true
+step 80 "Building the boot image"
+in_t update-initramfs -c -k "$KVER" >/dev/null 2>&1 || in_t update-initramfs -u -k "$KVER" >/dev/null
+[[ -f $T/boot/initrd.img-$KVER ]] || die "no boot image was created"
+step 92 "Installing the boot loader"
+in_t grub-install --target=i386-pc --recheck "$DISK" 2>&1 | tail -n2
+in_t grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram 2>&1 | tail -n2
+in_t update-grub >/dev/null 2>&1
+grep -q "vmlinuz-$KVER" $T/boot/grub/grub.cfg || die "boot menu is missing the kernel"
+sync
+step 100 "Done"
+echo INSTALL-OK

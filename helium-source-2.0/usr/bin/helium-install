@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+import sys, json, subprocess
+sys.path.insert(0,'/usr/lib/helium')
+from common import *
+GLib.set_prgname('helium-install')
+s=load(); style(s)
+def disks():
+    live=sh('lsblk -no PKNAME "$(findmnt -no SOURCE /run/live/medium)" 2>/dev/null | head -n1')
+    src=sh('findmnt -no SOURCE /run/live/medium')
+    out=json.loads(sh('lsblk -J -b -d -o NAME,SIZE,MODEL,TYPE') or '{"blockdevices":[]}')
+    return [d for d in out['blockdevices'] if d['type']=='disk' and d['name']!=live and '/dev/'+d['name']!=src and int(d['size'])>=8e9]
+w=cls(Gtk.Window(title='Install Helium'),'app'); w.set_default_size(520,520); w.connect('delete-event',lambda *_:busy[0] or Gtk.main_quit())
+busy=[False]; p=box(True,12); p.set_border_width(24); w.add(p)
+p.pack_start(label('Install Helium to this computer','h1'),False,False,0)
+found=disks()
+if not found:
+    p.pack_start(label('No suitable disk found. Helium needs a disk of at least 8 GB that is not the one you booted from.',wrap=50),False,False,0)
+    w.show_all(); Gtk.main(); sys.exit()
+combo=Gtk.ComboBoxText()
+for d in found: combo.append_text(f"/dev/{d['name']}   {int(d['size'])/1e9:.0f} GB   {d.get('model') or ''}")
+combo.set_active(0)
+def entry(t,v='',hidden=False):
+    e=Gtk.Entry(text=v,visibility=not hidden,width_chars=24); r=box(False,12,None,label(t)); r.pack_end(e,False,False,0); p.pack_start(r,False,False,0); return e
+r=box(False,12,None,label('Disk')); r.pack_end(combo,False,False,0); p.pack_start(r,False,False,0)
+user=entry('User name','helium'); pw=entry('Password',hidden=True); pw2=entry('Repeat password',hidden=True); host=entry('Computer name','helium')
+erase=Gtk.CheckButton(label='I understand that EVERYTHING on the chosen disk will be erased'); p.pack_start(erase,False,False,0)
+msg=label('','sub',wrap=56); bar=Gtk.ProgressBar()
+go=button('Erase disk and install',c='solid on')
+def install(*_):
+    disk='/dev/'+found[combo.get_active()]['name']
+    if not erase.get_active(): return msg.set_text('Tick the box to confirm erasing the disk.')
+    if not pw.get_text() or pw.get_text()!=pw2.get_text(): return msg.set_text('The passwords are empty or do not match.')
+    d=Gtk.MessageDialog(transient_for=w,modal=True,text=f'Erase {disk}?'); cls(d,'app')
+    d.format_secondary_text(f'{combo.get_active_text()}\nAll files and other operating systems on it will be deleted. This cannot be undone.')
+    d.add_button('Cancel',0); d.add_button('Erase and install',1); d.set_default_response(0); r=d.run(); d.destroy()
+    if r!=1: return
+    busy[0]=True; go.set_sensitive(False); combo.set_sensitive(False)
+    args=['sudo','-n','/usr/bin/helium-install-backend',disk,user.get_text().strip(),host.get_text().strip()]; secret=pw.get_text()
+    def work():
+        pr=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        pr.stdin.write(secret+'\n'); pr.stdin.close(); last=''; ok=False
+        for l in pr.stdout:
+            l=l.strip()
+            if l.startswith('PROGRESS '):
+                _,n,t=l.split(' ',2); GLib.idle_add(lambda n=n,t=t:(bar.set_fraction(int(n)/100),msg.set_text(t))[1])
+            elif l=='INSTALL-OK': ok=True
+            elif l: last=l
+        return pr.wait()==0 and ok, last
+    def done(res):
+        busy[0]=False
+        if isinstance(res,Exception) or not res[0]:
+            msg.set_text(f'Installation failed: {res[1] if isinstance(res,tuple) else res}'); go.set_sensitive(True); combo.set_sensitive(True); return
+        msg.set_text('Helium is installed. Remove the USB stick or ISO, then restart.')
+        go.destroy(); b=button('Restart now',lambda:run('systemctl reboot'),c='solid on'); p.pack_start(b,False,False,0); b.show()
+    bg(work,done)
+go.connect('clicked',install)
+for x in (msg,bar,go): p.pack_start(x,False,False,0)
+w.show_all(); Gtk.main()

@@ -1,0 +1,1 @@
+helium ALL=(root) NOPASSWD: /usr/bin/helium-install-backend

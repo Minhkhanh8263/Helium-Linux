@@ -1,0 +1,22 @@
+#!/bin/sh
+export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1
+export GTK_USE_PORTAL=0 NO_AT_BRIDGE=1 MOZ_ENABLE_WAYLAND=1
+log=/tmp/helium-$(id -u).log
+# SwayFX (blur) only with a real GPU. It segfaults on CPU rendering, so VMs get plain sway
+# unless the user opts in from Settings. A crash also falls back to plain sway.
+flag=/var/lib/helium/no-fx
+fx=yes
+[ -e /dev/dri/renderD128 ] || fx=no
+systemd-detect-virt -q --vm && fx=no
+[ -e $flag ] && fx=no
+[ -e "$HOME/.config/helium/force-fx" ] && fx=yes
+# Terminal is translucent only when the compositor can really blur behind it
+mkdir -p "$HOME/.config/foot"
+alpha=1.0; [ $fx = yes ] && alpha=0.82
+printf 'font=JetBrains Mono:size=10\npad=8x8\n[colors]\nalpha=%s\nbackground=1b1f27\nforeground=e8ebf0\n' $alpha > "$HOME/.config/foot/foot.ini"
+if [ $fx = no ]; then export WLR_RENDERER=pixman HELIUM_NOFX=1; dbus-run-session sway-stock -c /etc/helium/sway.conf >$log 2>&1
+else dbus-run-session sway -c /etc/helium/sway-fx.conf >$log 2>&1; fi
+rc=$?
+# nothing from this session may survive into the next one
+pkill -u "$(id -u)" -f 'bin/helium-shell|do helium-shell'
+if [ $rc -ne 0 ]; then touch $flag; rm -f "$HOME/.config/helium/force-fx"; { echo "sway exit $rc"; tail -n 8 $log | cut -c1-110; } > /var/lib/helium/crash; fi
